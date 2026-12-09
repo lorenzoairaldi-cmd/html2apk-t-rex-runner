@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>T-Rex Runner - Chrome Dino</title>
+    <!-- Font pixel-art arcade per punteggi e scritte di gioco -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Stili personalizzati per l'estetica retro e la resa nitida dei pixel */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            transition: background-color 0.6s ease, color 0.6s ease;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        body.day-mode {
+            background-color: #f7f7f7;
+            color: #535353;
+        }
+
+        body.night-mode {
+            background-color: #202124;
+            color: #acacac;
+        }
+
+        .arcade-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            touch-action: none;
+        }
+
+        /* Effetto pressione pulsanti touch */
+        .touch-btn {
+            transition: transform 0.08s ease, background-color 0.15s ease;
+        }
+        .touch-btn:active, .touch-btn.pressed {
+            transform: scale(0.95);
+        }
+
+        /* Modalità Schermo Intero (Full Screen) */
+        body.is-fullscreen {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            padding: 1rem;
+            overflow: hidden;
+            z-index: 50;
+        }
+
+        body.is-fullscreen #appContainer {
+            max-width: 100%;
+            height: 100%;
+            justify-content: space-between;
+        }
+
+        body.is-fullscreen #gameWrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            box-shadow: none;
+            border-radius: 0;
+            min-height: 0;
+        }
+
+        body.is-fullscreen canvas {
+            width: 100%;
+            height: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body class="day-mode min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- Contenitore principale centrato -->
+    <div id="appContainer" class="w-full max-w-4xl flex flex-col items-center">
+
+        <!-- Barra superiore minimalista stile Chrome Offline -->
+        <header class="w-full flex items-center justify-between mb-3 px-1">
+            <div class="flex items-center gap-2.5">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-current opacity-60"></span>
+                <span class="text-xs sm:text-sm font-medium tracking-wide opacity-80">T-REX RUNNER</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Pulsante Schermo Intero -->
+                <button id="fullscreenToggleBtn" type="button" aria-label="Attiva o disattiva schermo intero"
+                    class="p-2.5 rounded-xl border border-current/20 hover:bg-current/10 transition flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                    <svg id="fsIconEnter" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+                    </svg>
+                    <svg id="fsIconExit" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
+                    </svg>
+                    <span class="hidden sm:inline" id="fsLabel">Schermo intero</span>
+                </button>
+
+                <!-- Pulsante Audio (Effetti 8-bit) -->
+                <button id="soundToggleBtn" type="button" aria-label="Attiva o disattiva audio"
+                    class="p-2.5 rounded-xl border border-current/20 hover:bg-current/10 transition flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                    <svg id="soundIconOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg id="soundIconOff" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                    <span class="hidden sm:inline" id="soundLabel">Audio ON</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Area di Gioco (Canvas Responsive) -->
+        <main id="gameWrapper" class="w-full rounded-2xl overflow-hidden border border-current/15 shadow-sm relative">
+            <canvas id="gameCanvas"></canvas>
+        </main>
+
+        <!-- Controlli Touch dedicati per smartphone/tablet -->
+        <div class="w-full grid grid-cols-2 gap-3 mt-4 sm:hidden">
+            <button id="btnDuck" type="button"
+                class="touch-btn py-4 px-4 rounded-2xl border-2 border-current/25 bg-current/5 font-semibold text-sm flex items-center justify-center gap-2 shadow-sm">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M12 5v14M5 12l7 7 7-7"/>
+                </svg>
+                ABBASSATI
+            </button>
+            <button id="btnJump" type="button"
+                class="touch-btn py-4 px-4 rounded-2xl border-2 border-current/25 bg-current/10 font-semibold text-sm flex items-center justify-center gap-2 shadow-sm">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M12 19V5M5 12l7-7 7 7"/>
+                </svg>
+                SALTA
+            </button>
+        </div>
+
+        <!-- Istruzioni stile pagina offline di Chrome -->
+        <footer class="w-full mt-5 px-2 text-left sm:text-center">
+            <p class="text-sm sm:text-base font-medium mb-1.5">
+                Premi <kbd class="px-2 py-0.5 text-xs rounded border border-current/30 bg-current/5 font-mono">SPAZIO</kbd> o <kbd class="px-2 py-0.5 text-xs rounded border border-current/30 bg-current/5 font-mono">↑</kbd> per saltare, <kbd class="px-2 py-0.5 text-xs rounded border border-current/30 bg-current/5 font-mono">↓</kbd> per abbassarti, <kbd class="px-2 py-0.5 text-xs rounded border border-current/30 bg-current/5 font-mono">F</kbd> per schermo intero
+            </p>
+            <p class="text-xs opacity-65">
+                Su dispositivi touch: tocca per saltare, scorri verso il basso o usa i pulsanti per abbassarti.
+            </p>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * T-REX RUNNER - REPLICA FEDELE DEL GIOCO OFFLINE DI GOOGLE CHROME
+         * Architettura:
+         * 1. Generatore Pixel-Art procedurale su Offscreen Canvas (zero dipendenze esterne)
+         * 2. Sintetizzatore Audio 8-bit tramite Web Audio API
+         * 3. Motore fisico normalizzato con Delta-Time (fluido a 60Hz, 120Hz e 144Hz)
+         * 4. Ciclo Giorno/Notte automatico ogni 700 punti con stelle e luna
+         * ============================================================================
+         */
+
+        (function () {
+            'use strict';
+
+            // --- RIFERIMENTI DOM ---
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn');
+            const fsIconEnter = document.getElementById('fsIconEnter');
+            const fsIconExit = document.getElementById('fsIconExit');
+            const fsLabel = document.getElementById('fsLabel');
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const soundIconOn = document.getElementById('soundIconOn');
+            const soundIconOff = document.getElementById('soundIconOff');
+            const soundLabel = document.getElementById('soundLabel');
+            const btnJump = document.getElementById('btnJump');
+            const btnDuck = document.getElementById('btnDuck');
+
+            // --- COSTANTI LOGICA DI GIOCO ---
+            const LOGICAL_WIDTH = 900;
+            const LOGICAL_HEIGHT = 270;
+            const GROUND_Y = 232;
+            const PIXEL_SCALE = 2; // Scala dei pixel per ottenere lo stile autentico nitido
+
+            // Colori temi Giorno e Notte identici a Chrome
+            const THEMES = {
+                day: {
+                    bg: '#f7f7f7',
+                    fg: '#535353',
+                    cloud: '#dcdcdc'
+                },
+                night: {
+                    bg: '#202124',
+                    fg: '#acacac',
+                    cloud: '#3c4043'
+                }
+            };
+
+            // --- MAPPE BITMAP PIXEL-ART AUTHENTICHE ---
+            // '1' = pixel pieno, '.' = trasparente
+            const SPRITE_MAPS = {
+                // T-Rex fermo / salto (22x24)
+                dinoStand: [
+                    "...........111111111..",
+                    "..........11111111111.",
+                    "..........111.11111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111......",
+                    "..........1111111111..",
+                    "1.........111111......",
+                    "1........1111111......",
+                    "11......11111111111...",
+                    "111....111111111..1...",
+                    "1111..1111111111......",
+                    "1111111111111111......",
+                    "111111111111111.......",
+                    ".11111111111111.......",
+                    "..111111111111........",
+                    "...1111111111.........",
+                    "....1111..111.........",
+                    "....111....11.........",
+                    "....11.....11.........",
+                    "....11......11........",
+                    "....111.....111.......",
+                    "......................"
+                ],
+                // T-Rex con occhio chiuso (animazione battito ciglia in attesa)
+                dinoBlink: [
+                    "...........111111111..",
+                    "..........11111111111.",
+                    "..........111111111111",
+                    "..........111...111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111......",
+                    "..........1111111111..",
+                    "1.........111111......",
+                    "1........1111111......",
+                    "11......11111111111...",
+                    "111....111111111..1...",
+                    "1111..1111111111......",
+                    "1111111111111111......",
+                    "111111111111111.......",
+                    ".11111111111111.......",
+                    "..111111111111........",
+                    "...1111111111.........",
+                    "....1111..111.........",
+                    "....111....11.........",
+                    "....11.....11.........",
+                    "....11......11........",
+                    "....111.....111.......",
+                    "......................"
+                ],
+                // T-Rex corsa frame 1 (gamba sinistra a terra)
+                dinoRun1: [
+                    "...........111111111..",
+                    "..........11111111111.",
+                    "..........111.11111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111......",
+                    "..........1111111111..",
+                    "1.........111111......",
+                    "1........1111111......",
+                    "11......11111111111...",
+                    "111....111111111..1...",
+                    "1111..1111111111......",
+                    "1111111111111111......",
+                    "111111111111111.......",
+                    ".11111111111111.......",
+                    "..111111111111........",
+                    "...1111111111.........",
+                    "....1111..111.........",
+                    "....111....111........",
+                    "....11................",
+                    "....11................",
+                    "....111...............",
+                    "......................"
+                ],
+                // T-Rex corsa frame 2 (gamba destra a terra)
+                dinoRun2: [
+                    "...........111111111..",
+                    "..........11111111111.",
+                    "..........111.11111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111......",
+                    "..........1111111111..",
+                    "1.........111111......",
+                    "1........1111111......",
+                    "11......11111111111...",
+                    "111....111111111..1...",
+                    "1111..1111111111......",
+                    "1111111111111111......",
+                    "111111111111111.......",
+                    ".11111111111111.......",
+                    "..111111111111........",
+                    "...1111111111.........",
+                    "....1111..111.........",
+                    "....1111...11.........",
+                    "...........11.........",
+                    "...........11.........",
+                    "...........111........",
+                    "......................"
+                ],
+                // T-Rex Game Over (occhio sbarrato)
+                dinoDead: [
+                    "...........111111111..",
+                    "..........111...11111.",
+                    "..........111.1.111111",
+                    "..........111...111111",
+                    "..........111111111111",
+                    "..........111111111111",
+                    "..........111111......",
+                    "..........1111111111..",
+                    "1.........111111......",
+                    "1........1111111......",
+                    "11......11111111111...",
+                    "111....111111111..1...",
+                    "1111..1111111111......",
+                    "1111111111111111......",
+                    "111111111111111.......",
+                    ".11111111111111.......",
+                    "..111111111111........",
+                    "...1111111111.........",
+                    "....1111..111.........",
+                    "....111....11.........",
+                    "....11.....11.........",
+                    "....11......11........",
+                    "....111.....111.......",
+                    "......................"
+                ],
+                // T-Rex abbassato frame 1 (29x14)
+                dinoDuck1: [
+                    "..................111111111..",
+                    ".................11111111111.",
+                    "1................111.11111111",
+                    "11....11111111111111111111111",
+                    "11111111111111111111111111111",
+                    ".1111111111111111111111......",
+                    "..1111111111111111111111111..",
+                    "...1111111111111111111.......",
+                    ".....1111111111111..1........",
+                    "......1111...111.............",
+                    "......111.....111............",
+                    "......11.....................",
+                    "......111....................",
+                    "............................."
+                ],
+                // T-Rex abbassato frame 2 (29x14)
+                dinoDuck2: [
+                    "..................111111111..",
+                    ".................11111111111.",
+                    "1................111.11111111",
+                    "11....11111111111111111111111",
+                    "11111111111111111111111111111",
+                    ".1111111111111111111111......",
+                    "..1111111111111111111111111..",
+                    "...1111111111111111111.......",
+                    ".....1111111111111..1........",
+                    "......1111...111.............",
+                    "......1111....11.............",
+                    "..............11.............",
+                    "..............111............",
+                    "............................."
+                ],
+                // Cactus Piccolo (9x18)
+                cactusSmall: [
+                    "....11...",
+                    "...1111..",
+                    "...1111..",
+                    "1..1111..",
+                    "11.1111.1",
+                    "11.1111.1",
+                    "11.1111.1",
+                    "1111111.1",
+                    ".11111111",
+                    "...11111.",
+                    "...1111..",
+                    "...1111..",
+                    "...1111..",
+                    "...1111..",
+                    "...1111..",
+                    "...1111..",
+                    "...1111..",
+                    "...1111.."
+                ],
+                // Cactus Grande (13x25)
+                cactusLarge: [
+                    ".....111.....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111..1.",
+                    ".1..11111.111",
+                    "111.11111.111",
+                    "111.11111.111",
+                    "111.11111.111",
+                    "111.11111.111",
+                    "111111111.111",
+                    ".11111111111.",
+                    "....1111111..",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111....",
+                    "....11111...."
+                ],
+                // Pterodattilo ali alte (23x18)
+                ptero1: [
+                    ".........11............",
+                    "........1111...........",
+                    ".......111111..........",
+                    "......11111111.........",
+                    ".....1111111111........",
+                    "....11111111111........",
+                    "...111..11111111.......",
+                    "..111111111111111111...",
+                    ".1111111111111111111111",
+                    "11111111111111111......",
+                    "....111111111111111....",
+                    ".........111111........",
+                    "..........1111.........",
+                    "...........11..........",
+                    ".......................",
+                    ".......................",
+                    ".......................",
+                    "......................."
+                ],
+                // Pterodattilo ali basse (23x18)
+                ptero2: [
+                    ".......................",
+                    ".......................",
+                    ".......................",
+                    ".......................",
+                    ".......................",
+                    ".......................",
+                    "...111.................",
+                    "..111111111111111111...",
+                    ".1111111111111111111111",
+                    "11111111111111111......",
+                    "....111111111111111....",
+                    ".......11111111........",
+                    ".......111111..........",
+                    ".......1111............",
+                    ".......111.............",
+                    ".......11..............",
+                    ".......1...............",
+                    "......................."
+                ],
+                // Nuvola (24x8)
+                cloud: [
+                    "........111111..........",
+                    "......1111111111........",
+                    "....111111111111111.....",
+                    "..11111111111111111111..",
+                    ".1111111111111111111111.",
+                    "111111111111111111111111",
+                    ".1111111111111111111111.",
+                    "........................"
+                ],
+                // Luna crescente (10x20)
+                moon: [
+                    "....111111",
+                    "..1111111.",
+                    ".111111...",
+                    ".11111....",
+                    "11111.....",
+                    "1111......",
+                    "1111......",
+                    "111.......",
+                    "111.......",
+                    "111.......",
+                    "111.......",
+                    "111.......",
+                    "111.......",
+                    "1111......",
+                    "1111......",
+                    "11111.....",
+                    ".11111....",
+                    ".111111...",
+                    "..1111111.",
+                    "....111111"
+                ],
+                // Stella (5x5)
+                star: [
+                    "..1..",
+                    "..1..",
+                    "11.11",
+                    "..1..",
+                    "..1.."
+                ],
+                // Icona pulsante Riavvia (18x16)
+                restart: [
+                    "......111111......",
+                    "....1111111111....",
+                    "...111......111...",
+                    "..111........111..",
+                    "..11..........11..",
+                    "111111............",
+                    ".1111.........11..",
+                    "..11..........11..",
+                    "..111........111..",
+                    "...111......111...",
+                    "....1111111111....",
+                    "......111111......",
+                    "..................",
+                    "..................",
+                    "..................",
+                    ".................."
+                ]
+            };
+
+            // Cache degli sprite pre-renderizzati per giorno, notte e nuvole
+            const SPRITES = {
+                day: {},
+                night: {},
+                cloudDay: null,
+                cloudNight: null
+            };
+
+            /**
+             * Pre-renderizza una bitmap su un offscreen canvas con colore e scala specifici
+             */
+            function bakeSprite(bitmap, color, scale = PIXEL_SCALE) {
+                const height = bitmap.length;
+                const width = bitmap[0].length;
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = width * scale;
+                offCanvas.height = height * scale;
+                const oCtx = offCanvas.getContext('2d');
+                oCtx.fillStyle = color;
+
+                for (let y = 0; y < height; y++) {
+                    const row = bitmap[y];
+                    for (let x = 0; x < width; x++) {
+                        if (row[x] === '1') {
+                            oCtx.fillRect(x * scale, y * scale, scale, scale);
+                        }
+                    }
+                }
+                return offCanvas;
+            }
+
+            // Genera tutti gli sprite all'avvio
+            function initSprites() {
+                for (const [key, map] of Object.entries(SPRITE_MAPS)) {
+                    SPRITES.day[key] = bakeSprite(map, THEMES.day.fg);
+                    SPRITES.night[key] = bakeSprite(map, THEMES.night.fg);
+                }
+                SPRITES.cloudDay = bakeSprite(SPRITE_MAPS.cloud, THEMES.day.cloud);
+                SPRITES.cloudNight = bakeSprite(SPRITE_MAPS.cloud, THEMES.night.cloud);
+            }
+
+            // --- SISTEMA AUDIO 8-BIT (WEB AUDIO API) ---
+            class SoundFX {
+                constructor() {
+                    this.enabled = true;
+                    this.ctx = null;
+                }
+
+                ensureContext() {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                }
+
+                playTone(freq, duration, type = 'square', startTimeOffset = 0, gainVal = 0.08) {
+                    if (!this.enabled) return;
+                    try {
+                        this.ensureContext();
+                        if (!this.ctx) return;
+
+                        const now = this.ctx.currentTime + startTimeOffset;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, now);
+
+                        gain.gain.setValueAtTime(gainVal, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+
+                        osc.start(now);
+                        osc.stop(now + duration);
+                    } catch (e) {
+                        // Ignora eventuali blocchi autoplay del browser
+                    }
+                }
+
+                jump() {
+                    this.playTone(520, 0.09, 'square', 0, 0.07);
+                    this.playTone(760, 0.08, 'square', 0.04, 0.06);
+                }
+
+                scoreMilestone() {
+                    // Suono classico ogni 100 punti (Si5 -> Mi6)
+                    this.playTone(987.77, 0.08, 'square', 0, 0.07);
+                    this.playTone(1318.51, 0.22, 'square', 0.08, 0.07);
+                }
+
+                gameOver() {
+                    this.playTone(300, 0.09, 'square', 0, 0.08);
+                    this.playTone(210, 0.18, 'square', 0.09, 0.08);
+                }
+            }
+
+            const sfx = new SoundFX();
+
+            // --- STATO DEL GIOCO ---
+            const STATE = {
+                WAITING: 'WAITING',   // Schermata iniziale con T-Rex fermo
+                INTRO: 'INTRO',       // Primo salto e srotolamento del terreno
+                RUNNING: 'RUNNING',   // Partita attiva
+                GAME_OVER: 'GAME_OVER'// Schermata Game Over
+            };
+
+            let gameState = STATE.WAITING;
+            let isNight = false;
+            let nightTransition = 0; // 0 = giorno pieno, 1 = notte piena
+
+            // Punteggio
+            let distanceScore = 0;
+            let highScore = 0;
+            let milestoneFlashTimer = 0;
+            let lastMilestone = 0;
+
+            // Velocità e fisica
+            const BASE_SPEED = 6.2;
+            const MAX_SPEED = 14.5;
+            const ACCELERATION = 0.0012;
+            let currentSpeed = BASE_SPEED;
+            let groundRevealX = 95; // Larghezza iniziale terreno prima dello srotolamento
+
+            // Oggetto Giocatore (T-Rex)
+            const dino = {
+                x: 52,
+                y: GROUND_Y - 46,
+                width: 44,
+                height: 46,
+                vy: 0,
+                gravity: 0.62,
+                jumpForce: -11.6,
+                isJumping: false,
+                jumpHeld: false,
+                jumpHoldTimer: 0,
+                isDucking: false,
+                animTimer: 0,
+                animFrame: 0,
+                blinkTimer: 0,
+                isBlinking: false
+            };
+
+            // Entità ambientali e ostacoli
+            let obstacles = [];
+            let clouds = [];
+            let stars = [];
+            let groundPebbles = [];
+            let nextObstacleGap = 0;
+            let moonX = LOGICAL_WIDTH - 140;
+
+            // --- GESTIONE LOCALSTORAGE SICURA ---
+            function loadHighScore() {
+                try {
+                    const saved = localStorage.getItem('trex_chrome_highscore');
+                    if (saved) highScore = parseInt(saved, 10) || 0;
+                } catch (e) {
+                    highScore = 0;
+                }
+            }
+
+            function saveHighScore(val) {
+                try {
+                    localStorage.setItem('trex_chrome_highscore', String(val));
+                } catch (e) {
+                    // Storage non disponibile
+                }
+            }
+
+            // --- INIZIALIZZAZIONE SCENA ---
+            function initEnvironment() {
+                groundPebbles = [];
+                for (let x = 0; x < LOGICAL_WIDTH + 60; x += 14) {
+                    groundPebbles.push({
+                        x: x,
+                        yOffset: Math.random() < 0.6 ? 4 : 8,
+                        w: Math.random() < 0.35 ? 6 : 2
+                    });
+                }
+
+                clouds = [
+                    { x: 240, y: 55, speedFactor: 0.22 },
+                    { x: 560, y: 38, speedFactor: 0.18 },
+                    { x: 830, y: 68, speedFactor: 0.25 }
+                ];
+
+                stars = [];
+                for (let i = 0; i < 8; i++) {
+                    stars.push({
+                        x: Math.random() * LOGICAL_WIDTH,
+                        y: 25 + Math.random() * 75,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            // --- CONTROLLI E INPUT ---
+            function startJump() {
+                if (gameState === STATE.GAME_OVER) {
+                    return;
+                }
+
+                if (gameState === STATE.WAITING) {
+                    gameState = STATE.INTRO;
+                    sfx.jump();
+                    dino.vy = dino.jumpForce;
+                    dino.isJumping = true;
+                    dino.jumpHeld = true;
+                    dino.jumpHoldTimer = 0;
+                    return;
+                }
+
+                if (!dino.isJumping) {
+                    sfx.jump();
+                    dino.vy = dino.jumpForce;
+                    dino.isJumping = true;
+                    dino.isDucking = false;
+                    dino.jumpHeld = true;
+                    dino.jumpHoldTimer = 0;
+                }
+            }
+
+            function endJump() {
+                dino.jumpHeld = false;
+            }
+
+            function setDuck(active) {
+                if (gameState !== STATE.RUNNING && gameState !== STATE.INTRO) {
+                    dino.isDucking = false;
+                    return;
+                }
+                dino.isDucking = active;
+                // Se il dinosauro è in aria e si preme Giù, accelera la discesa (Fast Fall autentico!)
+                if (active && dino.isJumping && dino.vy < 8) {
+                    dino.vy = 9.5;
+                }
+            }
+
+            function resetGame() {
+                gameState = STATE.RUNNING;
+                distanceScore = 0;
+                lastMilestone = 0;
+                milestoneFlashTimer = 0;
+                currentSpeed = BASE_SPEED;
+                groundRevealX = LOGICAL_WIDTH;
+                isNight = false;
+                nightTransition = 0;
+                document.body.classList.remove('night-mode');
+                document.body.classList.add('day-mode');
+
+                dino.y = GROUND_Y - 46;
+                dino.vy = 0;
+                dino.isJumping = false;
+                dino.isDucking = false;
+                dino.jumpHeld = false;
+
+                obstacles = [];
+                nextObstacleGap = 320;
+            }
+
+            // Eventi Tastiera
+            window.addEventListener('keydown', (e) => {
+                if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+                    e.preventDefault();
+                }
+
+                if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                    if (gameState === STATE.GAME_OVER) {
+                        resetGame();
+                    } else if (!e.repeat) {
+                        startJump();
+                    }
+                } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                    setDuck(true);
+                } else if (e.code === 'KeyF' && !e.repeat) {
+                    toggleFullscreen();
+                } else if (e.code === 'Enter' && gameState === STATE.GAME_OVER) {
+                    resetGame();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                    endJump();
+                } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                    setDuck(false);
+                }
+            });
+
+            // Eventi Mouse & Touch sul Canvas
+            let touchStartY = 0;
+
+            canvas.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                if (gameState === STATE.GAME_OVER) {
+                    resetGame();
+                } else {
+                    startJump();
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                endJump();
+            });
+
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (e.touches.length > 0) {
+                    touchStartY = e.touches[0].clientY;
+                }
+                if (gameState === STATE.GAME_OVER) {
+                    resetGame();
+                } else {
+                    startJump();
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (e.touches.length > 0) {
+                    const deltaY = e.touches[0].clientY - touchStartY;
+                    if (deltaY > 24) {
+                        endJump();
+                        setDuck(true);
+                    }
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                endJump();
+                setDuck(false);
+            }, { passive: false });
+
+            // Pulsanti Touch dedicati su mobile
+            btnJump.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                btnJump.classList.add('pressed');
+                if (gameState === STATE.GAME_OVER) resetGame();
+                else startJump();
+            }, { passive: false });
+
+            btnJump.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                btnJump.classList.remove('pressed');
+                endJump();
+            }, { passive: false });
+
+            btnDuck.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                btnDuck.classList.add('pressed');
+                setDuck(true);
+            }, { passive: false });
+
+            btnDuck.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                btnDuck.classList.remove('pressed');
+                setDuck(false);
+            }, { passive: false });
+
+            // Pulsante Toggle Audio
+            soundToggleBtn.addEventListener('click', () => {
+                sfx.enabled = !sfx.enabled;
+                if (sfx.enabled) {
+                    soundIconOn.classList.remove('hidden');
+                    soundIconOff.classList.add('hidden');
+                    soundLabel.textContent = 'Audio ON';
+                    sfx.jump();
+                } else {
+                    soundIconOn.classList.add('hidden');
+                    soundIconOff.classList.remove('hidden');
+                    soundLabel.textContent = 'Muto';
+                }
+            });
+
+            // --- GESTIONE MODALITÀ SCHERMO INTERO (FULL SCREEN) ---
+            let isFullscreenActive = false;
+
+            function updateFullscreenUI(active) {
+                isFullscreenActive = active;
+                document.body.classList.toggle('is-fullscreen', active);
+                if (active) {
+                    fsIconEnter.classList.add('hidden');
+                    fsIconExit.classList.remove('hidden');
+                    fsLabel.textContent = 'Esci';
+                } else {
+                    fsIconEnter.classList.remove('hidden');
+                    fsIconExit.classList.add('hidden');
+                    fsLabel.textContent = 'Schermo intero';
+                }
+                resizeCanvas();
+            }
+
+            function toggleFullscreen() {
+                const nextState = !isFullscreenActive;
+                updateFullscreenUI(nextState);
+
+                try {
+                    if (nextState) {
+                        const docEl = document.documentElement;
+                        if (docEl.requestFullscreen) {
+                            docEl.requestFullscreen().catch(() => {});
+                        } else if (docEl.webkitRequestFullscreen) {
+                            docEl.webkitRequestFullscreen();
+                        }
+                    } else {
+                        if (document.fullscreenElement && document.exitFullscreen) {
+                            document.exitFullscreen().catch(() => {});
+                        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+                            document.webkitExitFullscreen();
+                        }
+                    }
+                } catch (e) {
+                    // Fallback automatico alla modalità full-viewport se in iframe
+                }
+            }
+
+            fullscreenToggleBtn.addEventListener('click', toggleFullscreen);
+
+            document.addEventListener('fullscreenchange', () => {
+                const nativeFs = Boolean(document.fullscreenElement);
+                if (!nativeFs && isFullscreenActive) {
+                    updateFullscreenUI(false);
+                }
+            });
+
+            // --- GENERAZIONE OSTACOLI ---
+            function spawnObstacle() {
+                const score = Math.floor(distanceScore);
+                // Gli pterodattili iniziano ad apparire dopo i 400 punti
+                const canSpawnPtero = score >= 400;
+                const roll = Math.random();
+
+                if (canSpawnPtero && roll < 0.26) {
+                    // 3 altezze possibili per gli pterodattili (basso, medio, alto)
+                    const heights = [
+                        GROUND_Y - 36,  // Volo basso (bisogna saltarlo)
+                        GROUND_Y - 62,  // Volo medio (bisogna abbassarsi o saltare con tempismo)
+                        GROUND_Y - 94   // Volo alto (si passa sotto correndo)
+                    ];
+                    const chosenY = heights[Math.floor(Math.random() * heights.length)];
+                    obstacles.push({
+                        type: 'ptero',
+                        x: LOGICAL_WIDTH + 20,
+                        y: chosenY,
+                        width: 46,
+                        height: 36,
+                        animTimer: 0,
+                        animFrame: 0
+                    });
+                } else {
+                    // Cactus piccoli o grandi, singoli o in gruppo (1, 2 o 3)
+                    const isLarge = score > 150 && Math.random() < 0.48;
+                    const maxCount = currentSpeed > 8.5 ? 3 : 2;
+                    const count = 1 + Math.floor(Math.random() * maxCount);
+
+                    const unitW = isLarge ? 26 : 18;
+                    const unitH = isLarge ? 50 : 36;
+
+                    obstacles.push({
+                        type: isLarge ? 'cactusLarge' : 'cactusSmall',
+                        count: count,
+                        x: LOGICAL_WIDTH + 20,
+                        y: GROUND_Y - unitH + 2,
+                        unitWidth: unitW,
+                        width: unitW * count,
+                        height: unitH
+                    });
+                }
+
+                // Distanza minima dinamica proporzionale alla velocità per garantire saltabilità
+                const minGap = Math.floor(currentSpeed * 42 + 170);
+                const maxGap = Math.floor(minGap * 1.65);
+                nextObstacleGap = minGap + Math.random() * (maxGap - minGap);
+            }
+
+            // --- CONTROLLO COLLISIONI AABB (CON TOLLERANZA REALISTICA) ---
+            function checkCollision(dinoBox, obsBox) {
+                return (
+                    dinoBox.x < obsBox.x + obsBox.width &&
+                    dinoBox.x + dinoBox.width > obsBox.x &&
+                    dinoBox.y < obsBox.y + obsBox.height &&
+                    dinoBox.y + dinoBox.height > obsBox.y
+                );
+            }
+
+            // --- AGGIORNAMENTO LOGICA DI GIOCO (CON DELTA TIME) ---
+            function update(dt) {
+                // Normalizza su base 60 FPS
+                const step = dt * 60;
+
+                // Animazione battito ciglia quando in attesa
+                if (gameState === STATE.WAITING) {
+                    dino.blinkTimer += dt;
+                    if (!dino.isBlinking && dino.blinkTimer > 3.2) {
+                        dino.isBlinking = true;
+                        dino.blinkTimer = 0;
+                    } else if (dino.isBlinking && dino.blinkTimer > 0.16) {
+                        dino.isBlinking = false;
+                        dino.blinkTimer = 0;
+                    }
+                    return;
+                }
+
+                if (gameState === STATE.GAME_OVER) {
+                    return;
+                }
+
+                // Srotolamento iniziale del terreno durante INTRO
+                if (gameState === STATE.INTRO) {
+                    groundRevealX += 26 * step;
+                    if (groundRevealX >= LOGICAL_WIDTH) {
+                        groundRevealX = LOGICAL_WIDTH;
+                        if (!dino.isJumping) {
+                            gameState = STATE.RUNNING;
+                        }
+                    }
+                }
+
+                // Fisica del salto del T-Rex
+                if (dino.isJumping) {
+                    // Salto variabile: trattenendo il tasto per i primi istanti si salta più in alto
+                    if (dino.jumpHeld && dino.jumpHoldTimer < 0.14 && dino.vy < 0) {
+                        dino.jumpHoldTimer += dt;
+                        dino.vy += (dino.gravity * 0.42) * step;
+                    } else {
+                        dino.vy += dino.gravity * step;
+                    }
+
+                    dino.y += dino.vy * step;
+
+                    const groundLevel = GROUND_Y - 46;
+                    if (dino.y >= groundLevel) {
+                        dino.y = groundLevel;
+                        dino.vy = 0;
+                        dino.isJumping = false;
+                        dino.jumpHeld = false;
+                        if (gameState === STATE.INTRO && groundRevealX >= LOGICAL_WIDTH) {
+                            gameState = STATE.RUNNING;
+                        }
+                    }
+                }
+
+                // Animazione corsa T-Rex
+                if (!dino.isJumping) {
+                    dino.animTimer += dt * (currentSpeed / BASE_SPEED);
+                    if (dino.animTimer >= 0.085) {
+                        dino.animTimer = 0;
+                        dino.animFrame = dino.animFrame === 0 ? 1 : 0;
+                    }
+                }
+
+                // Progressione gioco attiva
+                if (gameState === STATE.RUNNING) {
+                    // Accelerazione graduale
+                    if (currentSpeed < MAX_SPEED) {
+                        currentSpeed += ACCELERATION * step;
+                    }
+
+                    // Incremento punteggio
+                    distanceScore += currentSpeed * 0.045 * step;
+                    const intScore = Math.floor(distanceScore);
+
+                    // Traguardo ogni 100 punti (suono + lampeggio punteggio)
+                    const currentHundred = Math.floor(intScore / 100);
+                    if (currentHundred > lastMilestone && intScore > 0) {
+                        lastMilestone = currentHundred;
+                        milestoneFlashTimer = 1.1;
+                        sfx.scoreMilestone();
+                    }
+
+                    if (milestoneFlashTimer > 0) {
+                        milestoneFlashTimer -= dt;
+                    }
+
+                    // Ciclo Giorno / Notte ogni 700 punti
+                    const cycleIndex = Math.floor(intScore / 700);
+                    const shouldBeNight = (cycleIndex % 2) === 1;
+                    if (shouldBeNight !== isNight) {
+                        isNight = shouldBeNight;
+                        document.body.classList.toggle('night-mode', isNight);
+                        document.body.classList.toggle('day-mode', !isNight);
+                    }
+
+                    // Transizione fluida giorno/notte
+                    const targetTransition = isNight ? 1 : 0;
+                    nightTransition += (targetTransition - nightTransition) * Math.min(1, dt * 2.5);
+
+                    // Scorrimento sassolini terreno
+                    for (let i = 0; i < groundPebbles.length; i++) {
+                        groundPebbles[i].x -= currentSpeed * step;
+                        if (groundPebbles[i].x < -15) {
+                            groundPebbles[i].x += LOGICAL_WIDTH + 60;
+                            groundPebbles[i].yOffset = Math.random() < 0.6 ? 4 : 8;
+                            groundPebbles[i].w = Math.random() < 0.35 ? 6 : 2;
+                        }
+                    }
+
+                    // Scorrimento nuvole
+                    for (let i = 0; i < clouds.length; i++) {
+                        clouds[i].x -= currentSpeed * clouds[i].speedFactor * step;
+                        if (clouds[i].x < -60) {
+                            clouds[i].x = LOGICAL_WIDTH + 40 + Math.random() * 120;
+                            clouds[i].y = 30 + Math.random() * 55;
+                        }
+                    }
+
+                    // Movimento luna e stelle di notte
+                    if (isNight) {
+                        moonX -= currentSpeed * 0.04 * step;
+                        if (moonX < -30) moonX = LOGICAL_WIDTH + 30;
+                    }
+
+                    // Gestione ostacoli
+                    nextObstacleGap -= currentSpeed * step;
+                    if (nextObstacleGap <= 0) {
+                        spawnObstacle();
+                    }
+
+                    // Calcolo hitbox del T-Rex (leggermente ridotta per equità arcade)
+                    const dinoHitbox = dino.isDucking && !dino.isJumping
+                        ? {
+                            x: dino.x + 8,
+                            y: GROUND_Y - 24,
+                            width: 44,
+                            height: 22
+                        }
+                        : {
+                            x: dino.x + 10,
+                            y: dino.y + 6,
+                            width: 24,
+                            height: 36
+                        };
+
+                    for (let i = obstacles.length - 1; i >= 0; i--) {
+                        const obs = obstacles[i];
+                        obs.x -= currentSpeed * step;
+
+                        // Animazione ali pterodattilo
+                        if (obs.type === 'ptero') {
+                            obs.animTimer += dt;
+                            if (obs.animTimer >= 0.16) {
+                                obs.animTimer = 0;
+                                obs.animFrame = obs.animFrame === 0 ? 1 : 0;
+                            }
+                        }
+
+                        // Hitbox ostacolo
+                        const obsHitbox = obs.type === 'ptero'
+                            ? {
+                                x: obs.x + 6,
+                                y: obs.y + 8,
+                                width: obs.width - 12,
+                                height: obs.height - 14
+                            }
+                            : {
+                                x: obs.x + 4,
+                                y: obs.y + 4,
+                                width: obs.width - 8,
+                                height: obs.height - 6
+                            };
+
+                        // Verifica impatto
+                        if (checkCollision(dinoHitbox, obsHitbox)) {
+                            gameState = STATE.GAME_OVER;
+                            dino.isDucking = false;
+                            sfx.gameOver();
+                            if (intScore > highScore) {
+                                highScore = intScore;
+                                saveHighScore(highScore);
+                            }
+                            break;
+                        }
+
+                        // Rimuovi ostacoli usciti dallo schermo
+                        if (obs.x + obs.width < -30) {
+                            obstacles.splice(i, 1);
+                        }
+                    }
+                }
+            }
+
+            // --- RENDERING GRAFICO ---
+            function formatScore(num) {
+                return String(Math.floor(num)).padStart(5, '0');
+            }
+
+            function draw() {
+                const themeSet = isNight ? SPRITES.night : SPRITES.day;
+                const bgColor = isNight ? THEMES.night.bg : THEMES.day.bg;
+                const fgColor = isNight ? THEMES.night.fg : THEMES.day.fg;
+
+                // Sfondo
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+                // Stelle e Luna (visibili in modalità notte)
+                if (nightTransition > 0.05) {
+                    ctx.save();
+                    ctx.globalAlpha = nightTransition;
+                    for (let i = 0; i < stars.length; i++) {
+                        const s = stars[i];
+                        ctx.drawImage(SPRITES.night.star, Math.round(s.x), Math.round(s.y));
+                    }
+                    ctx.drawImage(SPRITES.night.moon, Math.round(moonX), 36);
+                    ctx.restore();
+                }
+
+                // Nuvole
+                const cloudSprite = isNight ? SPRITES.cloudNight : SPRITES.cloudDay;
+                for (let i = 0; i < clouds.length; i++) {
+                    ctx.drawImage(cloudSprite, Math.round(clouds[i].x), Math.round(clouds[i].y));
+                }
+
+                // Linea del terreno
+                ctx.fillStyle = fgColor;
+                ctx.fillRect(0, GROUND_Y, Math.min(LOGICAL_WIDTH, groundRevealX), 2);
+
+                // Sassolini e dettagli irregolari del deserto
+                for (let i = 0; i < groundPebbles.length; i++) {
+                    const p = groundPebbles[i];
+                    if (p.x < groundRevealX) {
+                        ctx.fillRect(Math.round(p.x), GROUND_Y + p.yOffset, p.w, 2);
+                    }
+                }
+
+                // Ostacoli (Cactus e Pterodattili)
+                for (let i = 0; i < obstacles.length; i++) {
+                    const obs = obstacles[i];
+                    if (obs.type === 'ptero') {
+                        const pSprite = obs.animFrame === 0 ? themeSet.ptero1 : themeSet.ptero2;
+                        ctx.drawImage(pSprite, Math.round(obs.x), Math.round(obs.y));
+                    } else {
+                        const cSprite = themeSet[obs.type];
+                        for (let c = 0; c < obs.count; c++) {
+                            ctx.drawImage(
+                                cSprite,
+                                Math.round(obs.x + c * obs.unitWidth),
+                                Math.round(obs.y)
+                            );
+                        }
+                    }
+                }
+
+                // T-Rex (selezione sprite in base allo stato)
+                let dinoSprite = themeSet.dinoStand;
+                let drawY = dino.y;
+
+                if (gameState === STATE.GAME_OVER) {
+                    dinoSprite = themeSet.dinoDead;
+                } else if (gameState === STATE.WAITING) {
+                    dinoSprite = dino.isBlinking ? themeSet.dinoBlink : themeSet.dinoStand;
+                } else if (dino.isJumping) {
+                    dinoSprite = themeSet.dinoStand;
+                } else if (dino.isDucking) {
+                    dinoSprite = dino.animFrame === 0 ? themeSet.dinoDuck1 : themeSet.dinoDuck2;
+                    drawY = GROUND_Y - 26;
+                } else {
+                    dinoSprite = dino.animFrame === 0 ? themeSet.dinoRun1 : themeSet.dinoRun2;
+                }
+
+                ctx.drawImage(dinoSprite, Math.round(dino.x), Math.round(drawY));
+
+                // Tabellone Punteggio (in alto a destra, identico a Chrome)
+                ctx.font = '16px "Press Start 2P", monospace';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'top';
+
+                // Effetto lampeggio ogni 100 punti
+                const hideScoreForFlash = milestoneFlashTimer > 0 &&
+                    Math.floor(milestoneFlashTimer * 10) % 2 === 0;
+
+                const displayedScore = milestoneFlashTimer > 0
+                    ? lastMilestone * 100
+                    : Math.floor(distanceScore);
+
+                if (!hideScoreForFlash) {
+                    ctx.fillStyle = fgColor;
+                    ctx.fillText(formatScore(displayedScore), LOGICAL_WIDTH - 22, 22);
+                }
+
+                if (highScore > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = 0.65;
+                    ctx.fillStyle = fgColor;
+                    ctx.fillText(`HI ${formatScore(highScore)}`, LOGICAL_WIDTH - 122, 22);
+                    ctx.restore();
+                }
+
+                // Schermata GAME OVER centrata
+                if (gameState === STATE.GAME_OVER) {
+                    ctx.fillStyle = fgColor;
+                    ctx.textAlign = 'center';
+                    ctx.font = '18px "Press Start 2P", monospace';
+                    ctx.fillText('G A M E   O V E R', LOGICAL_WIDTH / 2, 92);
+
+                    const restartSprite = themeSet.restart;
+                    ctx.drawImage(
+                        restartSprite,
+                        Math.round(LOGICAL_WIDTH / 2 - restartSprite.width / 2),
+                        126
+                    );
+                }
+            }
+
+            // --- GESTIONE RESPONSIVE CANVAS (HiDPI / RETINA) ---
+            function resizeCanvas() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = LOGICAL_WIDTH * dpr;
+                canvas.height = LOGICAL_HEIGHT * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.imageSmoothingEnabled = false;
+                draw();
+            }
+
+            // --- CICLO PRINCIPALE DI ANIMAZIONE ---
+            let lastTimestamp = 0;
+
+            function gameLoop(timestamp) {
+                if (!lastTimestamp) lastTimestamp = timestamp;
+                // Limita dt massimo a 0.05s per evitare salti se si cambia scheda del browser
+                const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+                lastTimestamp = timestamp;
+
+                update(dt);
+                draw();
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            // --- AVVIO APPLICAZIONE ---
+            window.addEventListener('load', () => {
+                initSprites();
+                loadHighScore();
+                initEnvironment();
+                resizeCanvas();
+                window.addEventListener('resize', resizeCanvas);
+                requestAnimationFrame(gameLoop);
+            });
+        })();
+    </script>
+</body>
+</html>
